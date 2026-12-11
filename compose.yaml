@@ -1,11 +1,18 @@
 services:
   web:
     image: php:8.4-apache
+    container_name: portfoliov3
     ports:
-      - "127.0.0.1:8082:80"
+      - "8082:80"
     volumes:
       - ./src:/var/www/html
     environment:
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
     command: bash -c "sed -ri 's/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf && apache2-foreground"
+    networks:
+      - homelab_net
     restart: unless-stopped
+
+networks:
+  homelab_net:
+    external: true

@@ -889,16 +889,16 @@
     "industry_experiences":  {
     "keyAchievements":  [
                             {
-                                "title":  "Replacing a Vendor Sales App In-House",
-                                "summary":  "Part of a 3-developer team that replaced a vendor-built Android agent sales app with an in-house Laravel web system in under a month, avoiding about RM 120,000 a year in vendor fees. Built the data sync between the new system and the legacy database."
+                                "title":  "RM 120K Annual Cost Savings",
+                                "summary":  "Part of a small team that built an in-house Laravel/MySQL sales system in under a month to replace an external Android app, including a MySQL-to-MSSQL sync bridge to keep field sales running-a fast win, though still refining sync edge cases and maintainability."
                             },
                             {
-                                "title":  "Automating Retailer Purchase Orders",
-                                "summary":  "Built the processing pipeline that turns purchase-order files from multiple retailers, each in a different format, into clean structured data for the order system: upload validation, format normalization, and SQL stored procedures, reducing manual work and errors."
+                                "title":  "ERP & E-Invoice Compliance",
+                                "summary":  "Rebuilt a B2B purchase order flow with Microsoft Dynamics integration and IRBM e-invoice validation checks for ~300 B2B retailers, reducing manual checking effort while continuing to improve data validation and error handling."
                             },
                             {
-                                "title":  "Building a Multi-Agency Questionnaire System",
-                                "summary":  "Built a questionnaire platform where admins create forms with text, checkbox, image, and signature fields, then assign them across agencies, with a searchable reporting dashboard and exports for audits."
+                                "title":  "Ticketing & Self-Service Flows",
+                                "summary":  "Helped deliver multi-phase WhatsApp pre-sales ticketing and prepaid/postpaid self-service flows, including AI agent escalation, for a major Malaysian telecommunications client-gaining real production exposure while seeing plenty of room to tighten reliability and workflows."
                             }
                         ],
     "roles":  [

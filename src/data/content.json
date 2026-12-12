@@ -906,7 +906,7 @@
                       "from":  "May 2026",
                       "to":  "Present",
                       "role":  "Executive, Web Engineer",
-                      "scope":  "Developer on a live customer-support platform covering chat, ticketing, and automation: resolving production issues raised by support agents, building enhancements, and investigating performance and data problems.",
+                      "scope":  "PHP/MySQL omnichannel ticketing & WhatsApp workflows (pre-sales, self-service, AI agent escalation) for a major Malaysian telco, including SIT/UAT, Git releases, and live production debugging.",
                       "skills":  [
                                      "PHP",
                                      "Laravel",
@@ -920,7 +920,7 @@
                       "from":  "Dec 2024",
                       "to":  "Apr 2026",
                       "role":  "Application Analyst \u0026 Developer",
-                      "scope":  "In-house developer and analyst supporting B2B operations: building and maintaining systems for retailer purchase orders, returns reconciliation, e-invoice validation, and reporting, from requirements and UAT to production fixes.",
+                      "scope":  "B2B systems & ERP integrations (Laravel, PHP, MySQL, MSSQL/Dynamics) for ~300 retailers-covering sales sync, automated PO/UOM flows, Return CN validation, IRBM e-invoice checks, and end-to-end UAT/releases.",
                       "skills":  [
                                      "Web Development",
                                      "Database Management",
@@ -932,19 +932,19 @@
                       "from":  "May 2024",
                       "to":  "Present",
                       "role":  "Independent Developer",
-                      "scope":  "Sole technical lead building a management platform for the construction industry in PHP: project and task tracking, quotations and purchase orders, and worker and subcontractor management, with the Linux server infrastructure set up ahead of launch.",
+                      "scope":  "Sole technical lead on a PHP/MySQL construction management web app (projects, tasks, quotations/POs, workers) running on a self-managed Linux server.",
                       "skills":  [
                                      "Data Analysis",
                                      "Reporting",
                                      "System Administration"
                                  ],
-                      "current":  false
+                      "current":  true
                   },
                   {
                       "from":  "June 2023",
                       "to":  "June 2024",
                       "role":  "Database Support Officer",
-                      "scope":  "Administering a Salesforce CRM for a non-profit: data imports and exports, integration monitoring, monthly reports for finance and fundraising, and first-level support for internal users and vendors.",
+                      "scope":  "Salesforce CRM administration, data imports/exports, integration checks, monthly finance/fundraising reports, and vendor/user support for a non-profit.",
                       "skills":  [
 
                                  ],

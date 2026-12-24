@@ -50,6 +50,10 @@
     return Array.isArray(value) ? value : [];
   }
 
+  function editorStringLength(value) {
+    return Array.from(String(value ?? '')).length;
+  }
+
   function objectValue(value) {
     return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   }
@@ -107,6 +111,7 @@
       up: 'M6 14l6-6 6 6',
       down: 'M6 10l6 6 6-6',
       delete: 'M5 7h14M9 7V4h6v3m2 0-1 13H8L7 7m3 4v5m4-5v5',
+      chevron: 'M6 9l6 6 6-6',
     };
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -245,6 +250,16 @@
   }
 
   function showToast(message, isError = false) {
+    if (typeof window.Swal !== 'undefined') {
+      window.Swal.fire({
+        title: isError ? 'Save failed' : 'Saved',
+        text: message,
+        icon: isError ? 'error' : 'success',
+        timer: isError ? 5000 : 2400,
+        showConfirmButton: false,
+      });
+      return;
+    }
     const region = document.getElementById('toastRegion');
     if (!region) return;
     const toast = createElement('div', { className: `toast${isError ? ' is-error' : ''}`, text: message });
@@ -313,6 +328,23 @@
   }
 
   async function saveSection(section, button) {
+    if (section === 'projects' || section === 'milestones') {
+      for (const item of arrayValue(state[section])) {
+        if (section === 'projects' && editorStringLength(item.description) > 150) {
+          showError(section, 'Project descriptions must be 150 characters or fewer.');
+          showToast('Project descriptions must be 150 characters or fewer.', true);
+          return;
+        }
+        if (item.live_enabled === true) {
+          const url = String(item.live_url || '').trim();
+          if (!/^https?:\/\/.+/i.test(url)) {
+            showError(section, 'Enabled Live URLs must use a valid http(s) URL.');
+            showToast('Enabled Live URLs must use a valid http(s) URL.', true);
+            return;
+          }
+        }
+      }
+    }
     const operations = [...(pendingOperations[section] || [])];
     const operationText = operations.length ? operations.join(', ') : 'edit';
     if (!await confirmDialog(`Confirm ${sectionLabels[section]} save?`, `Pending operations: ${operationText}`, 'Save')) {
@@ -375,6 +407,19 @@
   }
 
   async function confirmDialog(title, text, confirmButtonText, isDanger = false) {
+    if (typeof window.Swal !== 'undefined') {
+      const result = await window.Swal.fire({
+        title,
+        text,
+        icon: isDanger ? 'warning' : 'question',
+        showCancelButton: true,
+        confirmButtonText,
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: isDanger ? '#7a3430' : '#30363b',
+        cancelButtonColor: '#dcd9d0',
+      });
+      return result.isConfirmed;
+    }
     const dialog = document.getElementById('confirmDialog');
     if (!dialog || typeof dialog.showModal !== 'function') {
       return window.confirm(`${title}\n\n${text}`);
@@ -465,11 +510,24 @@
       createElement('span', { className: 'record-index', text: String(index + 1).padStart(2, '0') }),
       createElement('p', { className: 'record-title', text: title || 'Untitled record' }),
     ]);
+    const chevron = makeButton('', 'icon-button accordion-chevron', 'Expand or collapse');
+    chevron.append(makeIcon('chevron'));
+    chevron.setAttribute('aria-expanded', 'false');
+    chevron.setAttribute('aria-label', 'Expand record');
+    const toolbarControls = [...controls, chevron];
     const toolbar = createElement('header', { className: 'record-toolbar' }, [
       heading,
-      createElement('div', { className: 'record-controls' }, controls),
+      createElement('div', { className: 'record-controls' }, toolbarControls),
     ]);
-    const body = createElement('div', { className: 'record-body' });
+    const body = createElement('div', { className: 'record-body', hidden: true });
+    chevron.addEventListener('click', () => {
+      const willExpand = body.hidden;
+      body.hidden = !willExpand;
+      card.classList.toggle('is-expanded', willExpand);
+      chevron.setAttribute('aria-expanded', String(willExpand));
+      chevron.setAttribute('aria-label', willExpand ? 'Collapse record' : 'Expand record');
+    });
+    heading.addEventListener('click', () => chevron.click());
     card.append(toolbar, body);
     return { card, body, titlePreview: heading.lastElementChild };
   }
@@ -656,15 +714,60 @@
       counter = createElement('span', { className: 'character-count', text: `${description.value.length}/150` });
     }
 
+    item.desc_enabled = item.desc_enabled !== false;
+    item.live_enabled = item.live_enabled === true;
+    item.live_url = typeof item.live_url === 'string' ? item.live_url : '';
+
+    const descriptionToggle = createElement('input', { type: 'checkbox', checked: item.desc_enabled });
+    descriptionToggle.addEventListener('change', () => {
+      item.desc_enabled = descriptionToggle.checked;
+      descriptionControl.classList.toggle('is-disabled-control', !descriptionToggle.checked);
+      description.disabled = !descriptionToggle.checked;
+      updateContentPills();
+      markDirty(section);
+    });
+    const descriptionControl = makeField('Description', description, !item.desc_enabled ? 'is-disabled-control' : '', counter);
+    const descriptionLabel = makeField('Description enabled', descriptionToggle, 'toggle-field');
+    description.disabled = !item.desc_enabled;
+
+    const liveUrl = makeInput(item.live_url, 'https://example.com', (value) => {
+      item.live_url = value;
+      markDirty(section);
+    });
+    liveUrl.type = 'url';
+    const liveToggle = createElement('input', { type: 'checkbox', checked: item.live_enabled });
+    const liveControl = makeField('Live URL', liveUrl, !item.live_enabled ? 'is-disabled-control' : '');
+    liveUrl.disabled = !item.live_enabled;
+    liveToggle.addEventListener('change', () => {
+      item.live_enabled = liveToggle.checked;
+      liveControl.classList.toggle('is-disabled-control', !liveToggle.checked);
+      liveUrl.disabled = !liveToggle.checked;
+      updateContentPills();
+      markDirty(section);
+    });
+
+    function updateContentPills() {
+      const existing = shell.card.querySelector('.summary-pills');
+      if (existing) existing.remove();
+      const pills = createElement('div', { className: 'summary-pills' });
+      pills.append(
+        createElement('span', { className: `status-pill ${item.desc_enabled ? '' : 'is-dim'}`.trim(), text: item.desc_enabled ? 'Description on' : 'Description off' }),
+        createElement('span', { className: `status-pill ${item.live_enabled ? '' : 'is-dim'}`.trim(), text: item.live_enabled ? 'Live on' : 'Live off' })
+      );
+      shell.card.querySelector('.record-toolbar')?.prepend(pills);
+    }
+
     shell.body.append(
       createElement('div', { className: 'record-fields' }, [
         makeField('Title', title),
         makeField('Group', group),
       ]),
-      makeField('Description', description, '', counter),
+      createElement('div', { className: 'controlled-field' }, [descriptionLabel, descriptionControl]),
+      createElement('div', { className: 'controlled-field' }, [makeField('Live enabled', liveToggle, 'toggle-field'), liveControl]),
       createTokenEditor(item, section),
       createActionsEditor(item, section)
     );
+    updateContentPills();
     return shell.card;
   }
 
@@ -1027,6 +1130,9 @@
       title: '',
       group,
       description: '',
+      desc_enabled: true,
+      live_url: '',
+      live_enabled: false,
       techStack: [],
       actions: [],
     });

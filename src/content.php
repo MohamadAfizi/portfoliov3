@@ -80,8 +80,11 @@ $logsPath = __DIR__ . '/data/logs.json';
 $allowedSections = ['site', 'tech_stack', 'projects', 'milestones', 'industry_experiences'];
 $contentReadFailure = null;
 $currentContent = load_content(true, $contentReadFailure);
+$isDevCms = defined('PORTFOLIOCMS_DEV_MODE') && PORTFOLIOCMS_DEV_MODE;
 
-content_editor_start_session();
+if (!$isDevCms) {
+    content_editor_start_session();
+}
 content_editor_send_security_headers();
 
 if ($contentReadFailure !== null && $requestMethod === 'POST' && $isJsonRequest) {
@@ -97,7 +100,7 @@ $authCredentials = content_editor_credentials($currentContent);
 $authAction = $requestMethod === 'POST' ? (string) ($_POST['auth_action'] ?? '') : '';
 $loginError = '';
 
-if ($authAction === 'logout') {
+if (!$isDevCms && $authAction === 'logout') {
     if (!content_editor_is_authenticated($authCredentials)
         || !content_editor_csrf_is_valid($_POST['csrf_token'] ?? null)) {
         http_response_code(403);
@@ -111,7 +114,7 @@ if ($authAction === 'logout') {
     exit;
 }
 
-if ($authAction === 'login') {
+if (!$isDevCms && $authAction === 'login') {
     $waitSeconds = content_editor_login_wait_seconds();
     if (!content_editor_csrf_is_valid($_POST['csrf_token'] ?? null)) {
         $loginError = 'This login request expired. Refresh the page and try again.';
@@ -134,7 +137,8 @@ if ($authAction === 'login') {
     }
 }
 
-$isAuthenticated = content_editor_is_authenticated($authCredentials);
+$isAuthenticated = $isDevCms || content_editor_is_authenticated($authCredentials);
+$editorCsrfToken = $isDevCms ? '' : content_editor_csrf_token();
 
 if (!$isAuthenticated && $requestMethod === 'POST' && $isJsonRequest) {
     editor_send_json([
@@ -162,6 +166,7 @@ if (!$isAuthenticated) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <link rel="stylesheet" href="assets/content-editor.css?v=<?= filemtime(__DIR__ . '/assets/content-editor.css') ?>">
 </head>
 <body class="login-page">
@@ -220,7 +225,8 @@ if ($requestMethod === 'POST') {
         exit;
     }
 
-    if (!content_editor_csrf_is_valid($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
+    // DEV ONLY: remove when ALPHA auth_guard is wired
+    if (!$isDevCms && !content_editor_csrf_is_valid($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
         editor_send_json([
             'ok' => false,
             'persisted' => false,
@@ -286,7 +292,23 @@ function normalize_editor_payload(array $input, array $baseContent, string $sect
     }
 
     if ($section === 'projects' || $section === 'milestones') {
-        $content[$section] = array_values(editor_array($input[$section] ?? null));
+        $items = [];
+        foreach (editor_array($input[$section] ?? null) as $item) {
+            if (!is_array($item)) {
+                $items[] = $item;
+                continue;
+            }
+            $item['description'] = (string) ($item['description'] ?? '');
+            $item['desc_enabled'] = array_key_exists('desc_enabled', $item)
+                ? filter_var($item['desc_enabled'], FILTER_VALIDATE_BOOLEAN)
+                : true;
+            $item['live_url'] = (string) ($item['live_url'] ?? '');
+            $item['live_enabled'] = array_key_exists('live_enabled', $item)
+                ? filter_var($item['live_enabled'], FILTER_VALIDATE_BOOLEAN)
+                : false;
+            $items[] = $item;
+        }
+        $content[$section] = array_values($items);
     }
 
     if ($section === 'industry_experiences') {
@@ -324,6 +346,12 @@ function validate_portfolio_items(array $items, string $label, bool $limitDescri
         }
         if ($limitDescription && editor_string_length((string) ($item['description'] ?? '')) > 150) {
             $errors[] = "$label #$itemNumber description must be 150 characters or fewer.";
+        }
+        if (($item['live_enabled'] ?? false) === true) {
+            $liveUrl = trim((string) ($item['live_url'] ?? ''));
+            if ($liveUrl === '' || filter_var($liveUrl, FILTER_VALIDATE_URL) === false) {
+                $errors[] = "$label #$itemNumber live URL must be a valid URL when Live is enabled.";
+            }
         }
     }
 
@@ -982,11 +1010,12 @@ $roleCount = count(editor_array($industry['roles'] ?? null));
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="csrf-token" content="<?= e(content_editor_csrf_token()) ?>">
+<meta name="csrf-token" content="<?= e($editorCsrfToken) ?>">
 <title>Mohamad Afizi | Full Stack Web Developer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <link rel="stylesheet" href="assets/content-editor.css?v=<?= filemtime(__DIR__ . '/assets/content-editor.css') ?>">
 </head>
 <body>
@@ -1013,11 +1042,13 @@ $roleCount = count(editor_array($industry['roles'] ?? null));
         <span>src/data/content.json</span>
       </div>
     </div>
-    <form class="logout-form" method="post">
-      <input type="hidden" name="auth_action" value="logout">
-      <input type="hidden" name="csrf_token" value="<?= e(content_editor_csrf_token()) ?>">
-      <button class="button button-quiet logout-button" type="submit">Log out</button>
-    </form>
+    <?php if (!$isDevCms): ?>
+      <form class="logout-form" method="post">
+        <input type="hidden" name="auth_action" value="logout">
+        <input type="hidden" name="csrf_token" value="<?= e($editorCsrfToken) ?>">
+        <button class="button button-quiet logout-button" type="submit">Log out</button>
+      </form>
+    <?php endif; ?>
   </div>
 </header>
 

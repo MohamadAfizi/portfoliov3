@@ -1,14 +1,14 @@
 :root {
-  --canvas: #e9ecef;
+  --canvas: #f7f6f2;
   --canvas-grid: rgba(80, 88, 98, 0.045);
-  --panel: #fdfdfc;
-  --panel-soft: #f4f5f5;
-  --panel-strong: #eceeef;
-  --ink: #202428;
-  --ink-soft: #5e666d;
+  --panel: #ffffff;
+  --panel-soft: #faf9f5;
+  --panel-strong: #f1f0ea;
+  --ink: #1f2421;
+  --ink-soft: #5c625e;
   --ink-faint: #8b9298;
-  --line: #d4d8db;
-  --line-strong: #b9bfc4;
+  --line: #dcd9d0;
+  --line-strong: #c7c3b8;
   --graphite: #30363b;
   --graphite-hover: #22272b;
   --focus: #68757f;
@@ -894,12 +894,89 @@ select:focus {
 
 .record-toolbar {
   min-height: 40px;
+  display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 5px 7px 5px 6px;
   border-bottom: 1px solid var(--line);
   border-left: 4px solid var(--tab-accent);
   background: var(--tab-surface);
+}
+
+.record-body[hidden] {
+  display: none;
+}
+
+.record-card.is-expanded .record-body {
+  display: grid;
+  animation: accordion-reveal 180ms ease-out;
+}
+
+.accordion-chevron svg {
+  transition: transform 180ms ease;
+}
+
+.record-card.is-expanded .accordion-chevron svg {
+  transform: rotate(180deg);
+}
+
+.summary-pills {
+  display: inline-flex;
+  order: 2;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.status-pill {
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-soft);
+  background: #fff;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+.status-pill.is-dim {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.controlled-field {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: end;
+  gap: 8px;
+}
+
+.controlled-field .toggle-field {
+  align-self: end;
+  padding-bottom: 7px;
+}
+
+.toggle-field input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0 0 0 4px;
+  accent-color: #30363b;
+}
+
+.is-disabled-control {
+  opacity: 0.48;
+}
+
+.is-disabled-control input,
+.is-disabled-control textarea {
+  background: #f1f0ea;
+  color: var(--ink-faint);
+}
+
+@keyframes accordion-reveal {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .record-heading {

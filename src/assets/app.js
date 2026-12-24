@@ -201,7 +201,10 @@ document.addEventListener('DOMContentLoaded', function() {
           const itemNumber = (page * itemsPerPage) + index + 1;
           card.dataset.terminalLabel = `[${String(category).toUpperCase()}_${String(itemNumber).padStart(2, '0')}]`;
           if (cardTitle) cardTitle.textContent = item.title;
-          if (cardText) cardText.textContent = item.description || '';
+          if (cardText) {
+            cardText.textContent = item.desc_enabled === false ? '' : (item.description || '');
+            cardText.hidden = item.desc_enabled === false;
+          }
           if (cardTechstack) {
             cardTechstack.innerHTML = '';
             (item.techStack || []).forEach((skill, skillIndex) => {
@@ -211,6 +214,15 @@ document.addEventListener('DOMContentLoaded', function() {
           if (cardLinks) {
             cardLinks.innerHTML = '';
             const actions = Array.isArray(item.actions) ? item.actions : [];
+            if (item.live_enabled === true && typeof item.live_url === 'string' && /^https?:\/\//i.test(item.live_url)) {
+              const liveLink = document.createElement('a');
+              liveLink.className = 'card-link';
+              liveLink.textContent = 'live';
+              liveLink.href = item.live_url;
+              liveLink.target = '_blank';
+              liveLink.rel = 'noopener noreferrer';
+              cardLinks.appendChild(liveLink);
+            }
 
             actions.forEach(action => {
               const label = typeof action.label === 'string' ? action.label.toLowerCase() : '';
@@ -246,7 +258,7 @@ document.addEventListener('DOMContentLoaded', function() {
               cardLinks.appendChild(control);
             });
 
-            cardLinks.hidden = actions.length === 0;
+            cardLinks.hidden = actions.length === 0 && !(item.live_enabled === true && typeof item.live_url === 'string');
           }
         } else {
           card.style.display = 'none';

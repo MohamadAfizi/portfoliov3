@@ -806,5 +806,29 @@
         "referrer": "http://localhost:8000/",
         "ip": "::",
         "location": []
+    },
+    {
+        "time": "2026-12-24T19:22:38+00:00",
+        "path": "/api/track-visitor.php",
+        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+        "referrer": "http://localhost:8000/",
+        "ip": "::",
+        "location": []
+    },
+    {
+        "time": "2026-12-24T19:22:42+00:00",
+        "path": "/api/track-visitor.php",
+        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+        "referrer": "http://localhost:8000/",
+        "ip": "::",
+        "location": []
+    },
+    {
+        "time": "2026-12-24T19:22:50+00:00",
+        "path": "/api/track-visitor.php",
+        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+        "referrer": "http://localhost:8000/portoliocms.php",
+        "ip": "::",
+        "location": []
     }
 ]

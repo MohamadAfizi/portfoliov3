@@ -879,7 +879,7 @@ section.nav {
 
 .portfolio-row-details {
   grid-area: details;
-  padding: 0 12px 12px 6.3rem;
+  padding: 0 10px 12px;
 }
 
 .portfolio-row-details[hidden] {
@@ -1018,7 +1018,7 @@ section.nav {
   }
 
   .portfolio-row-details {
-    padding: 0 8px 12px 3.9rem;
+    padding: 0 8px 12px;
   }
 }
 

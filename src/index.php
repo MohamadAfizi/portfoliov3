@@ -6,7 +6,7 @@ require_once __DIR__ . '/lib/bootstrap.php';
 $show_analytics = false;
 $content = load_content();
 $visitorAnalytics = visitor_analytics();
-$totalVisitors = count(read_json_file(visitor_data_path()));
+$totalVisitors = $visitorAnalytics['total'];
 $portfolioCategories = [];
 $site = $content['site'];
 ?><!DOCTYPE html>

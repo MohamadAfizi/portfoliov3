@@ -3,6 +3,7 @@
 
   const clone = (value) => JSON.parse(JSON.stringify(value));
   const state = clone(window.CONTENT_EDITOR_DATA || {});
+  const visitorAnalytics = objectValue(window.CONTENT_EDITOR_ANALYTICS);
   const dirtySections = new Set();
   const pendingOperations = {
     site: new Set(),
@@ -193,6 +194,108 @@
     setText('navProjectsCount', state.projects.length);
     setText('navMilestonesCount', state.milestones.length);
     setText('navExperienceCount', achievements + roles);
+  }
+
+  function renderVisitorAnalytics() {
+    const today = Math.max(0, Number(visitorAnalytics.today) || 0);
+    const total = Math.max(0, Number(visitorAnalytics.total) || 0);
+    setText('visitorTodayCount', today.toLocaleString());
+    setText('visitorTotalCount', total.toLocaleString());
+
+    const container = document.getElementById('visitorChart');
+    if (!container) return;
+
+    const labels = arrayValue(visitorAnalytics.labels).map((label) => String(label ?? ''));
+    const sourceValues = arrayValue(visitorAnalytics.values);
+    const values = labels.map((_, index) => {
+      const value = Number(sourceValues[index]);
+      return Number.isFinite(value) ? Math.max(0, value) : 0;
+    });
+    container.replaceChildren();
+    if (!labels.length) {
+      container.append(emptyState('No monthly visitor data is available.'));
+      return;
+    }
+
+    const width = 760;
+    const height = 250;
+    const padding = { top: 24, right: 16, bottom: 42, left: 42 };
+    const chartWidth = width - padding.left - padding.right;
+    const chartHeight = height - padding.top - padding.bottom;
+    const baseline = padding.top + chartHeight;
+    const maxValue = Math.max(1, ...values);
+    const slotWidth = chartWidth / labels.length;
+    const barWidth = Math.min(40, slotWidth * 0.52);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const makeSvgElement = (tag, attributes = {}) => {
+      const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      Object.entries(attributes).forEach(([key, value]) => element.setAttribute(key, String(value)));
+      return element;
+    };
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', `Monthly visits for ${labels.join(', ')}`);
+    const title = makeSvgElement('title');
+    title.textContent = 'Monthly portfolio visits';
+    svg.append(title);
+
+    const tickValues = [...new Set([0, Math.ceil(maxValue / 2), maxValue])];
+    tickValues.forEach((value) => {
+      const y = baseline - (value / maxValue) * chartHeight;
+      svg.append(makeSvgElement('line', {
+        class: 'visitor-chart-grid-line',
+        x1: padding.left,
+        x2: width - padding.right,
+        y1: y,
+        y2: y,
+      }));
+      const tickLabel = makeSvgElement('text', {
+        class: 'visitor-chart-axis-label',
+        x: padding.left - 8,
+        y: y + 3,
+        'text-anchor': 'end',
+      });
+      tickLabel.textContent = String(value);
+      svg.append(tickLabel);
+    });
+
+    labels.forEach((label, index) => {
+      const value = values[index];
+      const barHeight = (value / maxValue) * chartHeight;
+      const x = padding.left + slotWidth * (index + 0.5) - barWidth / 2;
+      const bar = makeSvgElement('rect', {
+        class: 'visitor-chart-bar',
+        x,
+        y: baseline - barHeight,
+        width: barWidth,
+        height: barHeight,
+        rx: 2,
+      });
+      const barTitle = makeSvgElement('title');
+      barTitle.textContent = `${label}: ${value} visits`;
+      bar.append(barTitle);
+      svg.append(bar);
+
+      const valueLabel = makeSvgElement('text', {
+        class: 'visitor-chart-value',
+        x: x + barWidth / 2,
+        y: Math.max(padding.top - 4, baseline - barHeight - 8),
+        'text-anchor': 'middle',
+      });
+      valueLabel.textContent = String(value);
+      svg.append(valueLabel);
+
+      const monthLabel = makeSvgElement('text', {
+        class: 'visitor-chart-axis-label',
+        x: padding.left + slotWidth * (index + 0.5),
+        y: baseline + 22,
+        'text-anchor': 'middle',
+      });
+      monthLabel.textContent = label;
+      svg.append(monthLabel);
+    });
+
+    container.append(svg);
   }
 
   function updateOverview() {
@@ -1106,5 +1209,6 @@
   renderAchievements();
   renderRoles();
   setExperienceTab(activeExperienceTab);
+  renderVisitorAnalytics();
   updateOverview();
 })();

@@ -1023,6 +1023,8 @@ $techCount = count(editor_array($content['tech_stack'] ?? null));
 $industry = editor_array($content['industry_experiences'] ?? null);
 $achievementCount = count(editor_array($industry['keyAchievements'] ?? null));
 $roleCount = count(editor_array($industry['roles'] ?? null));
+$visitorAnalytics = visitor_analytics();
+$editorVisitorAnalytics = encode_json_for_html($visitorAnalytics);
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1050,6 +1052,7 @@ $roleCount = count(editor_array($industry['roles'] ?? null));
     <a class="jump-projects" href="#projects">Projects <span id="navProjectsCount"><?= $projectCount ?></span></a>
     <a class="jump-milestones" href="#milestones">Milestones <span id="navMilestonesCount"><?= $milestoneCount ?></span></a>
     <a class="jump-experience" href="#experience">Experience <span id="navExperienceCount"><?= $achievementCount + $roleCount ?></span></a>
+    <a class="jump-analytics" href="#analytics">Analytics</a>
   </nav>
 
   <div class="editor-account">
@@ -1190,6 +1193,36 @@ $roleCount = count(editor_array($industry['roles'] ?? null));
     </div>
   </section>
 
+  <section class="editor-section" id="analytics">
+    <header class="section-heading">
+      <div class="section-identity">
+        <span class="section-number">06</span>
+        <div><h2>Visitor Analytics</h2><p>Visits recorded from the portfolio visitor log</p></div>
+      </div>
+    </header>
+    <div class="section-content">
+      <div class="visitor-summary-grid" aria-label="Visitor totals">
+        <article class="visitor-stat">
+          <span class="visitor-stat-label">Visits today</span>
+          <strong id="visitorTodayCount"><?= e($visitorAnalytics['today']) ?></strong>
+          <span class="visitor-stat-note">Today, Asia/Kuala_Lumpur</span>
+        </article>
+        <article class="visitor-stat">
+          <span class="visitor-stat-label">All-time visits</span>
+          <strong id="visitorTotalCount"><?= e($visitorAnalytics['total']) ?></strong>
+          <span class="visitor-stat-note">Total records in visitors.json</span>
+        </article>
+      </div>
+      <div class="settings-panel visitor-chart-panel">
+        <div class="panel-heading">
+          <h3>Monthly visits</h3>
+          <span>Last seven months · Malaysia time</span>
+        </div>
+        <div class="visitor-chart" id="visitorChart"></div>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <dialog class="group-dialog" id="addEntryDialog">
@@ -1231,6 +1264,7 @@ $roleCount = count(editor_array($industry['roles'] ?? null));
 
 <script>
 window.CONTENT_EDITOR_DATA = <?= $editorData ?>;
+window.CONTENT_EDITOR_ANALYTICS = <?= $editorVisitorAnalytics ?>;
 </script>
 <script src="assets/content-editor.js?v=<?= filemtime(__DIR__ . '/assets/content-editor.js') ?>"></script>
 </body>

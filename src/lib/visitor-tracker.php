@@ -155,7 +155,10 @@ function visitor_analytics(int $months = 7): array
 {
     $timezone = new DateTimeZone('Asia/Kuala_Lumpur');
     $month = new DateTimeImmutable('first day of this month 00:00:00', $timezone);
+    $today = (new DateTimeImmutable('now', $timezone))->format('Y-m-d');
     $buckets = [];
+    $visitors = read_json_file(visitor_data_path());
+    $todayCount = 0;
 
     for ($offset = $months - 1; $offset >= 0; $offset--) {
         $date = $month->modify('-' . $offset . ' months');
@@ -176,13 +179,20 @@ function visitor_analytics(int $months = 7): array
             continue;
         }
 
-        $key = $visitedAt->setTimezone($timezone)->format('Y-m');
+        $localVisit = $visitedAt->setTimezone($timezone);
+        if ($localVisit->format('Y-m-d') === $today) {
+            $todayCount++;
+        }
+
+        $key = $localVisit->format('Y-m');
         if (isset($buckets[$key])) {
             $buckets[$key]['value']++;
         }
     }
 
     return [
+        'today' => $todayCount,
+        'total' => count($visitors),
         'labels' => array_column($buckets, 'label'),
         'values' => array_column($buckets, 'value'),
     ];

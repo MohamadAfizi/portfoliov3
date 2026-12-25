@@ -97,14 +97,15 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // ============================================
-// Portfolio Navigation & Card Filtering
+// Portfolio Navigation & List Filtering
 // ============================================
 document.addEventListener('DOMContentLoaded', function() {
     const navLinks = document.querySelectorAll('.nav-links a');
-    const cards = document.querySelectorAll('.cards-grid .card');
-    const cardsWrapper = document.querySelector('.cards-wrapper');
+    const portfolioListWrapper = document.querySelector('.portfolio-list-wrapper');
+    const portfolioList = document.getElementById('portfolioList');
     const industryTimeline = document.getElementById('industryTimeline');
     let categoriesData = {};
+    const expandedItems = new WeakSet();
 
     function setActiveNavLink(linkElement) {
         navLinks.forEach(link => {
@@ -114,8 +115,6 @@ document.addEventListener('DOMContentLoaded', function() {
         linkElement.classList.add('active');
         linkElement.setAttribute('aria-current', 'page');
     }
-
-    const itemsPerPage = 6;
 
     const categoryConfig = portfolioData.categories || {};
 
@@ -145,7 +144,6 @@ document.addEventListener('DOMContentLoaded', function() {
     );
 
     const activeGroupPerCategory = {};
-    const pagesState = {};
 
     function updateGroupingButtons(category) {
       const groupFilter = document.getElementById('groupingFilter');
@@ -163,125 +161,168 @@ document.addEventListener('DOMContentLoaded', function() {
         if (activeGroup === group) btn.classList.add('active');
         btn.addEventListener('click', () => {
           activeGroupPerCategory[category] = (activeGroupPerCategory[category] === group) ? null : group;
-          pagesState[category] = 0;
           groupFilter.querySelectorAll('.group-btn').forEach(groupButton => {
             groupButton.classList.toggle(
               'active',
               groupButton.dataset.group === activeGroupPerCategory[category]
             );
           });
-          animateCards(category);
+          animatePortfolioList(category);
         });
         groupFilter.appendChild(btn);
       });
     }
 
-    function getTotalPages(category) {
+    function updatePortfolioList(category) {
+      if (!portfolioList) return;
       let items = categoriesData[category] || [];
       const selectedGroup = activeGroupPerCategory[category];
       if (selectedGroup) items = items.filter(item => item.group === selectedGroup);
-      return Math.max(1, Math.ceil(items.length / itemsPerPage));
-    }
 
-    function updateCardContent(category) {
-      let items = categoriesData[category] || [];
-      const selectedGroup = activeGroupPerCategory[category];
-      if (selectedGroup) items = items.filter(item => item.group === selectedGroup);
-      const page = pagesState[category] || 0;
-      const pageItems = items.slice(page * itemsPerPage, (page + 1) * itemsPerPage);
+      portfolioList.replaceChildren();
+      if (items.length === 0) {
+        const emptyState = document.createElement('p');
+        emptyState.className = 'portfolio-list-empty';
+        emptyState.textContent = 'No items in this group.';
+        portfolioList.appendChild(emptyState);
+      }
 
-      cards.forEach((card, index) => {
-        const cardTitle = card.querySelector('h3');
-        const cardText = card.querySelector('p');
-        const cardTechstack = card.querySelector('.card-techstack');
-        const cardLinks = card.querySelector('.card-links');
-        if (index < pageItems.length) {
-          card.style.display = '';
-          const item = pageItems[index];
-          const itemNumber = (page * itemsPerPage) + index + 1;
-          card.dataset.terminalLabel = `[${String(category).toUpperCase()}_${String(itemNumber).padStart(2, '0')}]`;
-          if (cardTitle) cardTitle.textContent = item.title;
-          if (cardText) {
-            cardText.textContent = item.desc_enabled === false ? '' : (item.description || '');
-            cardText.hidden = item.desc_enabled === false;
-          }
-          if (cardTechstack) {
-            cardTechstack.innerHTML = '';
-            (item.techStack || []).forEach((skill, skillIndex) => {
-              cardTechstack.appendChild(createSkillTag(skill, skillIndex));
-            });
-          }
-          if (cardLinks) {
-            cardLinks.innerHTML = '';
-            const actions = Array.isArray(item.actions) ? item.actions : [];
-            if (item.live_enabled === true && typeof item.live_url === 'string' && /^https?:\/\//i.test(item.live_url)) {
-              const liveLink = document.createElement('a');
-              liveLink.className = 'card-link';
-              liveLink.textContent = 'live';
-              liveLink.href = item.live_url;
-              liveLink.target = '_blank';
-              liveLink.rel = 'noopener noreferrer';
-              cardLinks.appendChild(liveLink);
-            }
+      items.forEach((itemValue, index) => {
+        const item = itemValue && typeof itemValue === 'object' ? itemValue : {};
+        const itemTitle = typeof item.title === 'string' ? item.title : '';
+        const descriptionEnabled = item.desc_enabled !== false;
+        const liveUrl = typeof item.live_url === 'string' ? item.live_url.trim() : '';
+        const liveEnabled = item.live_enabled === true
+          && liveUrl !== ''
+          && /^https?:\/\//i.test(liveUrl);
+        const expanded = descriptionEnabled && expandedItems.has(item);
+        const row = document.createElement('article');
+        row.className = 'portfolio-row';
+        row.setAttribute('role', 'listitem');
+        row.style.setProperty('--row-index', index);
 
-            actions.forEach(action => {
-              const label = typeof action.label === 'string' ? action.label.toLowerCase() : '';
-              const isExternal = action.type === 'external';
-              const isModal = action.type === 'modal';
-              const hasUrl = isExternal && typeof action.url === 'string' && /^https?:\/\//i.test(action.url);
-              const hasSource = isModal
-                && typeof action.source === 'string'
-                && /^content\/readmes\/[a-z0-9/_-]+\.md$/i.test(action.source);
-              const isEnabled = hasUrl || hasSource;
-              const elementName = isEnabled ? (isModal ? 'button' : 'a') : 'span';
-              const control = document.createElement(elementName);
-              control.className = isEnabled ? 'card-link' : 'card-link card-link-disabled';
-              control.textContent = label;
-
-              if (hasUrl) {
-                control.href = action.url;
-                control.setAttribute('aria-label', `Open ${label} for ${item.title}`);
-                control.target = '_blank';
-                control.rel = 'noopener noreferrer';
-              } else if (hasSource) {
-                control.type = 'button';
-                control.setAttribute('aria-label', `Open ${label} for ${item.title}`);
-                control.addEventListener('click', () => {
-                  openReadmeModal(item.title, action.source, control);
-                });
-              } else {
-                control.setAttribute('aria-disabled', 'true');
-                control.setAttribute('aria-label', `${label} is not configured for ${item.title}`);
-                control.title = `${label} is not configured`;
-              }
-
-              cardLinks.appendChild(control);
-            });
-
-            cardLinks.hidden = actions.length === 0 && !(item.live_enabled === true && typeof item.live_url === 'string');
-          }
-        } else {
-          card.style.display = 'none';
+        const rowTrigger = document.createElement(descriptionEnabled ? 'button' : 'div');
+        rowTrigger.className = `portfolio-row-trigger${descriptionEnabled ? ' is-expandable' : ' is-static'}`;
+        if (descriptionEnabled) {
+          rowTrigger.type = 'button';
+          rowTrigger.setAttribute('aria-expanded', String(expanded));
+          rowTrigger.setAttribute('aria-controls', `portfolio-description-${category}-${index}`);
         }
+
+        const flags = document.createElement('span');
+        flags.className = 'portfolio-row-flags';
+        flags.textContent = `d${descriptionEnabled ? '+' : '-'} l${liveEnabled ? '+' : '-'}`;
+        flags.title = `Description ${descriptionEnabled ? 'enabled' : 'disabled'}; live link ${liveEnabled ? 'enabled' : 'disabled'}`;
+
+        const group = document.createElement('span');
+        group.className = 'portfolio-row-group';
+        group.textContent = typeof item.group === 'string' && item.group !== '' ? item.group : category;
+
+        const title = document.createElement('span');
+        title.className = 'portfolio-row-title';
+        title.textContent = itemTitle;
+
+        rowTrigger.append(flags, group, title);
+        row.appendChild(rowTrigger);
+
+        const actions = document.createElement('div');
+        actions.className = 'portfolio-row-actions';
+        actions.setAttribute('aria-label', `Actions for ${itemTitle}`);
+
+        if (liveEnabled) {
+          const liveLink = document.createElement('a');
+          liveLink.className = 'portfolio-action portfolio-action-live';
+          liveLink.textContent = 'live';
+          liveLink.href = liveUrl;
+          liveLink.target = '_blank';
+          liveLink.rel = 'noopener noreferrer';
+          liveLink.setAttribute('aria-label', `Open live ${itemTitle}`);
+          actions.appendChild(liveLink);
+        } else {
+          const liveStatus = document.createElement('span');
+          liveStatus.className = 'portfolio-action portfolio-action-disabled';
+          liveStatus.textContent = 'live';
+          liveStatus.setAttribute('aria-disabled', 'true');
+          liveStatus.setAttribute('aria-label', `Live link unavailable for ${itemTitle}`);
+          actions.appendChild(liveStatus);
+        }
+
+        const itemActions = Array.isArray(item.actions) ? item.actions : [];
+        itemActions.forEach(actionValue => {
+          const action = actionValue && typeof actionValue === 'object' ? actionValue : {};
+          const label = typeof action.label === 'string' ? action.label.toLowerCase() : '';
+          const isExternal = action.type === 'external';
+          const isModal = action.type === 'modal';
+          const hasUrl = isExternal && typeof action.url === 'string' && /^https?:\/\//i.test(action.url);
+          const hasSource = isModal
+            && typeof action.source === 'string'
+            && /^content\/readmes\/[a-z0-9/_-]+\.md$/i.test(action.source);
+          const isEnabled = hasUrl || hasSource;
+          const elementName = isEnabled ? (isModal ? 'button' : 'a') : 'span';
+          const control = document.createElement(elementName);
+          control.className = isEnabled ? 'portfolio-action' : 'portfolio-action portfolio-action-disabled';
+          control.textContent = label;
+
+          if (hasUrl) {
+            control.href = action.url;
+            control.setAttribute('aria-label', `Open ${label} for ${itemTitle}`);
+            control.target = '_blank';
+            control.rel = 'noopener noreferrer';
+          } else if (hasSource) {
+            control.type = 'button';
+            control.setAttribute('aria-label', `Open ${label} for ${itemTitle}`);
+            control.addEventListener('click', () => {
+              openReadmeModal(itemTitle, action.source, control);
+            });
+          } else {
+            control.setAttribute('aria-disabled', 'true');
+            control.setAttribute('aria-label', `${label} is not configured for ${itemTitle}`);
+            control.title = `${label} is not configured`;
+          }
+
+          actions.appendChild(control);
+        });
+
+        row.appendChild(actions);
+
+        if (descriptionEnabled) {
+          const details = document.createElement('div');
+          details.className = 'portfolio-row-details';
+          details.id = `portfolio-description-${category}-${index}`;
+          details.hidden = !expanded;
+
+          const description = document.createElement('p');
+          description.className = 'portfolio-row-description';
+          description.textContent = typeof item.description === 'string' ? item.description : '';
+          details.appendChild(description);
+
+          const techStack = Array.isArray(item.techStack) ? item.techStack : [];
+          if (techStack.length > 0) {
+            const skills = document.createElement('div');
+            skills.className = 'portfolio-row-techstack';
+            techStack.forEach((skill, skillIndex) => {
+              skills.appendChild(createSkillTag(skill, skillIndex));
+            });
+            details.appendChild(skills);
+          }
+
+          row.appendChild(details);
+          rowTrigger.addEventListener('click', () => {
+            const nextExpanded = !expandedItems.has(item);
+            if (nextExpanded) {
+              expandedItems.add(item);
+            } else {
+              expandedItems.delete(item);
+            }
+            details.hidden = !nextExpanded;
+            rowTrigger.setAttribute('aria-expanded', String(nextExpanded));
+            row.classList.toggle('is-expanded', nextExpanded);
+          });
+          row.classList.toggle('is-expanded', expanded);
+        }
+
+        portfolioList.appendChild(row);
       });
-      updatePaginationControls(category);
-    }
-
-    function updatePaginationControls(category) {
-      const totalPages = getTotalPages(category);
-      const page = pagesState[category] || 0;
-      const prevBtn = document.getElementById('cardsPrev');
-      const nextBtn = document.getElementById('cardsNext');
-      const pageInfo = document.getElementById('cardsPageInfo');
-      if (prevBtn) prevBtn.disabled = page <= 0;
-      if (nextBtn) nextBtn.disabled = page >= (totalPages - 1);
-      if (pageInfo) pageInfo.textContent = totalPages > 1
-        ? `${uiText.page_label || ''} ${page + 1} / ${totalPages}`
-        : '';
-    }
-
-    function ensureCategoryState(category) {
-      if (typeof pagesState[category] === 'undefined') pagesState[category] = 0;
     }
 
     function renderIndustryTimeline(experiences, achievements) {
@@ -431,9 +472,9 @@ document.addEventListener('DOMContentLoaded', function() {
       updateGroupingButtons(category);
     }
 
-    function animateCards(category) {
+    function animatePortfolioList(category) {
       if (category === 'industry_experiences') {
-        if (cardsWrapper) cardsWrapper.hidden = true;
+        if (portfolioListWrapper) portfolioListWrapper.hidden = true;
         if (industryTimeline) {
           industryTimeline.hidden = false;
           const achievements = Array.isArray(categoryConfig[category]?.keyAchievements)
@@ -447,35 +488,18 @@ document.addEventListener('DOMContentLoaded', function() {
         return;
       }
 
-      const cardsWereHidden = Boolean(cardsWrapper && cardsWrapper.hidden);
-      if (cardsWrapper) cardsWrapper.hidden = false;
       if (industryTimeline) {
         industryTimeline.hidden = true;
         industryTimeline.classList.remove('animate');
       }
 
-      if (cardsWereHidden) {
-        updateCardContent(category);
-        cardsWrapper.hidden = false;
-        cards.forEach(card => card.classList.remove('animate', 'exit'));
-        requestAnimationFrame(() => {
-          cards.forEach((card, index) => {
-            setTimeout(() => card.classList.add('animate'), index * 100);
-          });
-        });
-        return;
-      }
-
-      cards.forEach((card, index) => {
-        setTimeout(() => { card.classList.remove('animate'); card.classList.add('exit'); }, index * 80);
+      updatePortfolioList(category);
+      if (portfolioListWrapper) portfolioListWrapper.hidden = false;
+      if (portfolioList) void portfolioList.offsetWidth;
+      portfolioList?.querySelectorAll('.portfolio-row').forEach(row => row.classList.remove('is-visible'));
+      requestAnimationFrame(() => {
+        portfolioList?.querySelectorAll('.portfolio-row').forEach(row => row.classList.add('is-visible'));
       });
-      setTimeout(() => {
-        updateCardContent(category);
-        cards.forEach(card => { card.classList.remove('animate', 'exit'); void card.offsetWidth; });
-        cards.forEach((card, index) => {
-          setTimeout(() => { card.classList.add('animate'); }, index * 100);
-        });
-      }, 600);
     }
 
     function activateCategory(category) {
@@ -483,9 +507,8 @@ document.addEventListener('DOMContentLoaded', function() {
       if (!link) return;
       setActiveNavLink(link);
       activeGroupPerCategory[category] = null;
-      pagesState[category] = 0;
       updateCategoryPresentation(category);
-      animateCards(category);
+      animatePortfolioList(category);
     }
 
     navLinks.forEach(link => {
@@ -518,22 +541,6 @@ document.addEventListener('DOMContentLoaded', function() {
     window.addEventListener('popstate', activateCategoryFromHash);
     window.addEventListener('hashchange', activateCategoryFromHash);
 
-    const prevBtn = document.getElementById('cardsPrev');
-    const nextBtn = document.getElementById('cardsNext');
-    if (prevBtn) prevBtn.addEventListener('click', () => {
-      const active = document.querySelector('.nav-links a.active');
-      const category = active ? active.dataset.category : 'projects';
-      ensureCategoryState(category);
-      if (pagesState[category] > 0) { pagesState[category] -= 1; animateCards(category); }
-    });
-    if (nextBtn) nextBtn.addEventListener('click', () => {
-      const active = document.querySelector('.nav-links a.active');
-      const category = active ? active.dataset.category : 'projects';
-      ensureCategoryState(category);
-      if (pagesState[category] < getTotalPages(category) - 1) { pagesState[category] += 1; animateCards(category); }
-    });
-
-    Object.keys(categoryConfig).forEach(ensureCategoryState);
     activateCategoryFromHash();
     }
 

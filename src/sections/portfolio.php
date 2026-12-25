@@ -23,23 +23,16 @@ $pageData = [
 <div id="categoryDescription" class="category-description active"><?= e($initialDescription) ?></div>
 <div id="groupingFilter" class="grouping-filter"></div>
 
-<div class="cards-wrapper" hidden>
-  <div class="cards-grid">
-<?php for ($index = 0; $index < 6; $index++): ?>
-    <div class="card">
-      <h3></h3>
-      <p></p>
-      <div class="card-techstack"></div>
-      <div class="card-links"></div>
+<div class="portfolio-list-wrapper" hidden>
+  <div class="portfolio-list-header" aria-hidden="true">
+    <div class="portfolio-list-header-main">
+      <span>MODE</span>
+      <span>GROUP</span>
+      <span>NAME</span>
     </div>
-<?php endfor; ?>
+    <span class="portfolio-list-header-actions">ACTIONS</span>
   </div>
-
-  <div class="cards-pagination" aria-label="Cards pagination">
-    <button id="cardsPrev" class="page-btn" type="button" aria-label="Previous page">&lt;</button>
-    <span id="cardsPageInfo" class="page-info" aria-live="polite"></span>
-    <button id="cardsNext" class="page-btn" type="button" aria-label="Next page">&gt;</button>
-  </div>
+  <div class="portfolio-list" id="portfolioList" role="list"></div>
 </div>
 
 <div id="industryTimeline" class="industry-timeline" hidden></div>

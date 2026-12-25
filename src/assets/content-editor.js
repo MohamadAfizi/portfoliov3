@@ -3,7 +3,6 @@
 
   const clone = (value) => JSON.parse(JSON.stringify(value));
   const state = clone(window.CONTENT_EDITOR_DATA || {});
-  const logs = clone(Array.isArray(window.CONTENT_EDITOR_LOGS) ? window.CONTENT_EDITOR_LOGS : []);
   const dirtySections = new Set();
   const pendingOperations = {
     site: new Set(),
@@ -20,11 +19,9 @@
     milestones: 'Milestones',
     industry_experiences: 'Industry Experience',
   };
-  const logsPerPage = 20;
   let activeDialogSection = '';
   const activePortfolioGroup = { projects: '', milestones: '' };
   let activeExperienceTab = 'achievements';
-  let currentLogsPage = 1;
   let controlId = 0;
   let lastSavedMessage = '';
 
@@ -370,10 +367,6 @@
         body: JSON.stringify({ ...state, section, operations }),
       });
       const result = await readSaveResponse(response);
-      if (result.logStored === true && result.log) {
-        logs.push(result.log);
-        renderLogs();
-      }
       if (!response.ok || !result.ok || result.persisted !== true) {
         throw new Error(arrayValue(result.errors).join(' ') || result.logError || 'Save failed.');
       }
@@ -899,74 +892,6 @@
     });
   }
 
-  function legacyLogValue(before, after, path = '') {
-    if (JSON.stringify(before) === JSON.stringify(after)) return [];
-    const beforeObject = before && typeof before === 'object';
-    const afterObject = after && typeof after === 'object';
-    if (!beforeObject || !afterObject) {
-      return [`${path || 'value'}: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`];
-    }
-
-    const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
-    return [...keys].flatMap((key) => legacyLogValue(
-      before[key],
-      after[key],
-      path ? `${path}.${key}` : key
-    ));
-  }
-
-  function renderLogs() {
-    const tableBody = document.getElementById('logsTableBody');
-    if (!tableBody) return;
-    tableBody.replaceChildren();
-    setText('logsCount', logs.length);
-    const totalPages = Math.max(1, Math.ceil(logs.length / logsPerPage));
-    currentLogsPage = Math.min(Math.max(1, currentLogsPage), totalPages);
-    const pageLogs = [...logs].reverse().slice((currentLogsPage - 1) * logsPerPage, currentLogsPage * logsPerPage);
-
-    if (!logs.length) {
-      const cell = createElement('td', { colSpan: 4 });
-      cell.append(emptyState('No save attempts have been logged yet.'));
-      tableBody.append(createElement('tr', {}, [cell]));
-      updateLogsPagination(1, 1);
-      return;
-    }
-
-    pageLogs.forEach((logValue) => {
-      const log = objectValue(logValue);
-      const timestamp = new Date(log.timestamp || '');
-      const time = Number.isNaN(timestamp.getTime())
-        ? String(log.timestamp || '-')
-        : timestamp.toLocaleString([], { dateStyle: 'medium', timeStyle: 'medium' });
-      const status = String(log.status || 'unknown');
-      const section = sectionLabels[log.section] || String(log.section || 'Unknown').replaceAll('_', ' ');
-      const legacyValue = legacyLogValue(log.before ?? null, log.after ?? null).join('\n');
-      const value = String(log.value || legacyValue || arrayValue(log.errors).join(' ') || 'No value recorded.');
-      tableBody.append(createElement('tr', {}, [
-        createElement('td', { text: time }),
-        createElement('td', {}, [createElement('span', { className: `log-status is-${status}`, text: status })]),
-        createElement('td', { text: section }),
-        createElement('td', {}, [createElement('pre', { className: 'log-value', text: value })]),
-      ]));
-    });
-    updateLogsPagination(currentLogsPage, totalPages);
-  }
-
-  function updateLogsPagination(page, totalPages) {
-    const label = document.getElementById('logsPageLabel');
-    const prevButton = document.getElementById('logsPrevButton');
-    const nextButton = document.getElementById('logsNextButton');
-    if (label) label.textContent = `Page ${page} of ${totalPages}`;
-    if (prevButton) prevButton.disabled = page <= 1;
-    if (nextButton) nextButton.disabled = page >= totalPages;
-  }
-
-  function goToLogsPage(page) {
-    const totalPages = Math.max(1, Math.ceil(logs.length / logsPerPage));
-    currentLogsPage = Math.min(Math.max(1, page), totalPages);
-    renderLogs();
-  }
-
   function setExperienceTab(tab) {
     activeExperienceTab = tab;
     document.querySelectorAll('[data-experience-tab]').forEach((button) => {
@@ -1175,15 +1100,11 @@
     button.addEventListener('click', () => setExperienceTab(button.dataset.experienceTab));
   });
 
-  document.getElementById('logsPrevButton')?.addEventListener('click', () => goToLogsPage(currentLogsPage - 1));
-  document.getElementById('logsNextButton')?.addEventListener('click', () => goToLogsPage(currentLogsPage + 1));
-
   renderTechStack();
   renderPortfolioSection('projects');
   renderPortfolioSection('milestones');
   renderAchievements();
   renderRoles();
   setExperienceTab(activeExperienceTab);
-  renderLogs();
   updateOverview();
 })();

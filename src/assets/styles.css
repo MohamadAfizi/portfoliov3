@@ -559,7 +559,7 @@ section.nav {
   height: 13px;
   border: 2px solid var(--terminal-cyan);
   border-radius: 50%;
-  background: #050809;
+  background: transparent;
 }
 
 .timeline-role:not(:last-child)::after {

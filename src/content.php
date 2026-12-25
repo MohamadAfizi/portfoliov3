@@ -236,8 +236,6 @@ if ($requestMethod === 'POST') {
     }
 }
 
-$currentLogs = read_json_file($logsPath);
-
 function editor_string_length(string $value): int
 {
     return function_exists('mb_strlen') ? mb_strlen($value) : strlen($value);
@@ -281,10 +279,31 @@ function normalize_editor_payload(array $input, array $baseContent, string $sect
     $content = $baseContent;
 
     if ($section === 'site') {
-        $content['site'] = editor_array($input['site'] ?? null);
-        $content['navigation'] = editor_array($input['navigation'] ?? null);
-        $content['ui'] = editor_array($input['ui'] ?? null);
-        $content['profile_summary'] = (string) ($input['profile_summary'] ?? '');
+        $site = editor_array($baseContent['site'] ?? null);
+        $inputSite = editor_array($input['site'] ?? null);
+        foreach (['title', 'role'] as $key) {
+            if (array_key_exists($key, $inputSite)) {
+                $site[$key] = (string) $inputSite[$key];
+            }
+        }
+        $content['site'] = $site;
+
+        $navigation = editor_array($baseContent['navigation'] ?? null);
+        $inputNavigation = editor_array($input['navigation'] ?? null);
+        foreach (['projects', 'milestones', 'industry_experiences'] as $key) {
+            $navigation[$key] = editor_array($navigation[$key] ?? null);
+            $inputItem = editor_array($inputNavigation[$key] ?? null);
+            foreach (['label', 'description'] as $field) {
+                if (array_key_exists($field, $inputItem)) {
+                    $navigation[$key][$field] = (string) $inputItem[$field];
+                }
+            }
+        }
+        $content['navigation'] = $navigation;
+
+        if (array_key_exists('profile_summary', $input)) {
+            $content['profile_summary'] = (string) $input['profile_summary'];
+        }
     }
 
     if ($section === 'tech_stack') {
@@ -316,6 +335,7 @@ function normalize_editor_payload(array $input, array $baseContent, string $sect
         $roles = editor_array($industry['roles'] ?? null);
         foreach ($roles as &$role) {
             if (is_array($role)) {
+                $role['current'] = ($role['current'] ?? false) === true;
                 $role['skills'] = normalize_editor_tags($role['skills'] ?? null);
             }
         }
@@ -997,8 +1017,6 @@ $content = $currentContent;
 $editorSafeContent = $content;
 unset($editorSafeContent[CONTENT_EDITOR_AUTH_KEY]);
 $editorData = encode_json_for_html($editorSafeContent);
-$editorLogs = encode_json_for_html($currentLogs);
-$logCount = count($currentLogs);
 $projectCount = count(editor_array($content['projects'] ?? null));
 $milestoneCount = count(editor_array($content['milestones'] ?? null));
 $techCount = count(editor_array($content['tech_stack'] ?? null));
@@ -1057,7 +1075,7 @@ $roleCount = count(editor_array($industry['roles'] ?? null));
     <header class="section-heading">
       <div class="section-identity">
         <span class="section-number">01</span>
-        <div><h2>Site &amp; Profile</h2><p>Identity, search details, profile copy, and public navigation</p></div>
+        <div><h2>Site &amp; Profile</h2><p>Profile copy and public navigation</p></div>
       </div>
       <div class="section-actions">
         <span class="section-status" data-status="site">No unsaved changes</span>
@@ -1069,13 +1087,7 @@ $roleCount = count(editor_array($industry['roles'] ?? null));
         <div class="panel-heading"><h3>Public identity</h3><span>Browser and profile details</span></div>
         <div class="field-grid field-grid-4">
           <div class="field field-span-2"><label for="siteTitle">Browser title</label><input id="siteTitle" data-section="site" data-path="site.title" value="<?= e($content['site']['title'] ?? '') ?>"></div>
-          <div class="field"><label for="siteName">Display name</label><input id="siteName" data-section="site" data-path="site.name" value="<?= e($content['site']['name'] ?? '') ?>"></div>
           <div class="field"><label for="siteRole">Role</label><input id="siteRole" data-section="site" data-path="site.role" value="<?= e($content['site']['role'] ?? '') ?>"></div>
-          <div class="field"><label for="siteLocation">Location</label><input id="siteLocation" data-section="site" data-path="site.location" value="<?= e($content['site']['location'] ?? '') ?>"></div>
-          <div class="field"><label for="siteEmail">Email</label><input id="siteEmail" type="email" data-section="site" data-path="site.email" value="<?= e($content['site']['email'] ?? '') ?>"></div>
-          <div class="field"><label for="siteFavicon">Favicon path</label><input id="siteFavicon" data-section="site" data-path="site.favicon" value="<?= e($content['site']['favicon'] ?? '') ?>"></div>
-          <div class="field field-span-2"><label for="siteDescription">Search description</label><textarea id="siteDescription" class="textarea-small" data-section="site" data-path="site.description"><?= e($content['site']['description'] ?? '') ?></textarea></div>
-          <div class="field field-span-2"><label for="siteFooter">Footer</label><textarea id="siteFooter" class="textarea-small" data-section="site" data-path="site.footer"><?= e($content['site']['footer'] ?? '') ?></textarea></div>
           <div class="field field-span-all"><label for="profileSummary">Profile summary</label><textarea id="profileSummary" class="textarea-feature" data-section="site" data-path="profile_summary"><?= e($content['profile_summary'] ?? '') ?></textarea></div>
         </div>
       </div>
@@ -1178,35 +1190,6 @@ $roleCount = count(editor_array($industry['roles'] ?? null));
     </div>
   </section>
 
-  <section class="editor-section" id="change-logs">
-    <header class="section-heading">
-      <div class="section-identity">
-        <span class="section-number">06</span>
-        <div><h2>Change Logs</h2><p><span id="logsCount"><?= $logCount ?></span> entries</p></div>
-      </div>
-      <div class="section-actions">
-        <span class="log-file-label">src/data/logs.json</span>
-      </div>
-    </header>
-    <div class="section-content log-table-wrap">
-      <table class="log-table">
-        <thead>
-          <tr>
-            <th scope="col">Time</th>
-            <th scope="col" class="log-col-status">Status</th>
-            <th scope="col" class="log-col-section">Section</th>
-            <th scope="col">Value</th>
-          </tr>
-        </thead>
-        <tbody id="logsTableBody"></tbody>
-      </table>
-      <div class="log-pagination" aria-label="Log pagination">
-        <button class="button button-quiet" type="button" id="logsPrevButton">Previous</button>
-        <span id="logsPageLabel">Page 1 of 1</span>
-        <button class="button button-quiet" type="button" id="logsNextButton">Next</button>
-      </div>
-    </div>
-  </section>
 </main>
 
 <dialog class="group-dialog" id="addEntryDialog">
@@ -1248,7 +1231,6 @@ $roleCount = count(editor_array($industry['roles'] ?? null));
 
 <script>
 window.CONTENT_EDITOR_DATA = <?= $editorData ?>;
-window.CONTENT_EDITOR_LOGS = <?= $editorLogs ?>;
 </script>
 <script src="assets/content-editor.js?v=<?= filemtime(__DIR__ . '/assets/content-editor.js') ?>"></script>
 </body>

@@ -830,5 +830,13 @@
         "referrer": "http://localhost:8000/portoliocms.php",
         "ip": "::",
         "location": []
+    },
+    {
+        "time": "2026-12-25T15:46:24+00:00",
+        "path": "/api/track-visitor.php",
+        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.151.1 Chrome/150.0.7871.250 Electron/43.8.13 Safari/537.36",
+        "referrer": "http://localhost:8000/",
+        "ip": "::",
+        "location": []
     }
 ]

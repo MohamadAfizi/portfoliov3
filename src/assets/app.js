@@ -209,11 +209,6 @@ document.addEventListener('DOMContentLoaded', function() {
           rowTrigger.setAttribute('aria-controls', `portfolio-description-${category}-${index}`);
         }
 
-        const flags = document.createElement('span');
-        flags.className = 'portfolio-row-flags';
-        flags.textContent = `d${descriptionEnabled ? '+' : '-'} l${liveEnabled ? '+' : '-'}`;
-        flags.title = `Description ${descriptionEnabled ? 'enabled' : 'disabled'}; live link ${liveEnabled ? 'enabled' : 'disabled'}`;
-
         const group = document.createElement('span');
         group.className = 'portfolio-row-group';
         group.textContent = typeof item.group === 'string' && item.group !== '' ? item.group : category;
@@ -222,7 +217,7 @@ document.addEventListener('DOMContentLoaded', function() {
         title.className = 'portfolio-row-title';
         title.textContent = itemTitle;
 
-        rowTrigger.append(flags, group, title);
+        rowTrigger.append(group, title);
         row.appendChild(rowTrigger);
 
         const actions = document.createElement('div');

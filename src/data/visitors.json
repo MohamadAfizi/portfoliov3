@@ -862,5 +862,13 @@
         "referrer": "http://127.0.0.1:8000/",
         "ip": "127.0.0.0",
         "location": []
+    },
+    {
+        "time": "2026-12-25T17:55:24+00:00",
+        "path": "/api/track-visitor.php",
+        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+        "referrer": "http://127.0.0.1:8000/",
+        "ip": "127.0.0.0",
+        "location": []
     }
 ]

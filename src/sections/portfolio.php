@@ -26,7 +26,6 @@ $pageData = [
 <div class="portfolio-list-wrapper" hidden>
   <div class="portfolio-list-header" aria-hidden="true">
     <div class="portfolio-list-header-main">
-      <span>MODE</span>
       <span>GROUP</span>
       <span>NAME</span>
     </div>

@@ -236,11 +236,6 @@ if ($requestMethod === 'POST') {
     }
 }
 
-function editor_string_length(string $value): int
-{
-    return function_exists('mb_strlen') ? mb_strlen($value) : strlen($value);
-}
-
 function editor_array(mixed $value): array
 {
     return is_array($value) ? $value : [];
@@ -318,13 +313,22 @@ function normalize_editor_payload(array $input, array $baseContent, string $sect
                 continue;
             }
             $item['description'] = (string) ($item['description'] ?? '');
-            $item['desc_enabled'] = array_key_exists('desc_enabled', $item)
-                ? filter_var($item['desc_enabled'], FILTER_VALIDATE_BOOLEAN)
-                : true;
-            $item['live_url'] = (string) ($item['live_url'] ?? '');
-            $item['live_enabled'] = array_key_exists('live_enabled', $item)
-                ? filter_var($item['live_enabled'], FILTER_VALIDATE_BOOLEAN)
-                : false;
+            if ($section === 'projects') {
+                $item['is_public'] = array_key_exists('is_public', $item)
+                    ? filter_var($item['is_public'], FILTER_VALIDATE_BOOLEAN)
+                    : true;
+                $item['view_type'] = in_array($item['view_type'] ?? null, ['url', 'file', 'none'], true)
+                    ? $item['view_type']
+                    : 'none';
+                $item['view_target'] = (string) ($item['view_target'] ?? '');
+                unset($item['desc_enabled'], $item['live_enabled'], $item['live_url'], $item['actions']);
+            } else {
+                $item['link_type'] = in_array($item['link_type'] ?? null, ['none', 'certificate', 'profile'], true)
+                    ? $item['link_type']
+                    : 'none';
+                $item['link_target'] = (string) ($item['link_target'] ?? '');
+                unset($item['actions']);
+            }
             $items[] = $item;
         }
         $content[$section] = array_values($items);
@@ -347,7 +351,7 @@ function normalize_editor_payload(array $input, array $baseContent, string $sect
     return $content;
 }
 
-function validate_portfolio_items(array $items, string $label, bool $limitDescription = false): array
+function validate_portfolio_items(array $items, string $label, bool $isProjects = false): array
 {
     $errors = [];
 
@@ -358,19 +362,40 @@ function validate_portfolio_items(array $items, string $label, bool $limitDescri
             continue;
         }
 
-        if (isset($item['actions']) && !is_array($item['actions'])) {
-            $errors[] = "$label #$itemNumber actions must be a list.";
-        }
         if (isset($item['techStack']) && !is_array($item['techStack'])) {
             $errors[] = "$label #$itemNumber tech stack must be a list.";
         }
-        if ($limitDescription && editor_string_length((string) ($item['description'] ?? '')) > 150) {
-            $errors[] = "$label #$itemNumber description must be 150 characters or fewer.";
-        }
-        if (($item['live_enabled'] ?? false) === true) {
-            $liveUrl = trim((string) ($item['live_url'] ?? ''));
-            if ($liveUrl === '' || filter_var($liveUrl, FILTER_VALIDATE_URL) === false) {
-                $errors[] = "$label #$itemNumber live URL must be a valid URL when Live is enabled.";
+        if ($isProjects) {
+            if (trim((string) ($item['description'] ?? '')) === '') {
+                $errors[] = "$label #$itemNumber description is required.";
+            }
+            $viewType = (string) ($item['view_type'] ?? 'none');
+            if (!in_array($viewType, ['url', 'file', 'none'], true)) {
+                $errors[] = "$label #$itemNumber view type is invalid.";
+            } elseif ($viewType !== 'none') {
+                $target = trim((string) ($item['view_target'] ?? ''));
+                if ($target === '') {
+                    $errors[] = "$label #$itemNumber view destination is required.";
+                } elseif ($viewType === 'url' && filter_var($target, FILTER_VALIDATE_URL) === false) {
+                    $errors[] = "$label #$itemNumber view URL must be valid.";
+                } elseif ($viewType === 'file' && !str_starts_with($target, 'uploads/attachments/')) {
+                    $errors[] = "$label #$itemNumber view file must use a relative uploads/attachments/ path.";
+                }
+            }
+            if (isset($item['is_public']) && !is_bool($item['is_public'])) {
+                $errors[] = "$label #$itemNumber public status must be a boolean.";
+            }
+        } else {
+            $linkType = (string) ($item['link_type'] ?? 'none');
+            if (!in_array($linkType, ['none', 'certificate', 'profile'], true)) {
+                $errors[] = "$label #$itemNumber link type is invalid.";
+            } elseif ($linkType !== 'none') {
+                $target = trim((string) ($item['link_target'] ?? ''));
+                if ($target === '') {
+                    $errors[] = "$label #$itemNumber link target is required.";
+                } elseif (preg_match('/^https?:\/\//i', $target) !== 1 && !str_starts_with($target, 'uploads/attachments/')) {
+                    $errors[] = "$label #$itemNumber link target must be an external URL or relative uploaded file path.";
+                }
             }
         }
     }
@@ -1043,7 +1068,7 @@ $editorVisitorAnalytics = encode_json_for_html($visitorAnalytics);
   <div class="brand-lockup">
     <img class="brand-avatar" src="media/images/dp.png" alt="" aria-hidden="true">
     <div>
-      <h1>Portvolio v3 Content Editor</h1>
+      <h1>Portfolio v3 Content Editor</h1>
     </div>
   </div>
 

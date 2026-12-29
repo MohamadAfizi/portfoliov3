@@ -48,11 +48,7 @@
     return Array.isArray(value) ? value : [];
   }
 
-  function editorStringLength(value) {
-    return Array.from(String(value ?? '')).length;
-  }
-
-  function objectValue(value) {
+function objectValue(value) {
     return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   }
 
@@ -430,18 +426,20 @@
   async function saveSection(section, button) {
     if (section === 'projects' || section === 'milestones') {
       for (const item of arrayValue(state[section])) {
-        if (section === 'projects' && editorStringLength(item.description) > 150) {
-          showError(section, 'Project descriptions must be 150 characters or fewer.');
-          showToast('Project descriptions must be 150 characters or fewer.', true);
+        if (section === 'projects' && !String(item.description || '').trim()) {
+          showError(section, 'Every project needs a description.');
+          showToast('Every project needs a description.', true);
           return;
         }
-        if (item.live_enabled === true) {
-          const url = String(item.live_url || '').trim();
-          if (!/^https?:\/\/.+/i.test(url)) {
-            showError(section, 'Enabled Live URLs must use a valid http(s) URL.');
-            showToast('Enabled Live URLs must use a valid http(s) URL.', true);
-            return;
-          }
+        if (section === 'projects' && item.view_type !== 'none' && !String(item.view_target || '').trim()) {
+          showError(section, 'View Project destination is required.');
+          showToast('View Project destination is required.', true);
+          return;
+        }
+        if (section === 'milestones' && item.link_type && item.link_type !== 'none' && !String(item.link_target || '').trim()) {
+          showError(section, 'Milestone link target is required.');
+          showToast('Milestone link target is required.', true);
+          return;
         }
       }
     }
@@ -701,74 +699,90 @@
     return panel;
   }
 
-  function createActionsEditor(item, section) {
-    const panel = createElement('div', { className: 'record-subpanel' });
-    const list = createElement('div', { className: 'action-list' });
-    const add = makeButton('+ Add action', 'button button-quiet');
-    const heading = createElement('div', { className: 'subpanel-heading' }, [
-      createElement('strong', { text: 'Actions and destinations' }),
-      add,
-    ]);
-
-    function render() {
-      list.replaceChildren();
-      const actions = arrayValue(item.actions);
-      if (!actions.length) {
-        list.append(emptyState('No actions configured.'));
-        return;
-      }
-      actions.forEach((actionValue, index) => {
-        const action = objectValue(actionValue);
-        actions[index] = action;
-        const label = makeInput(action.label ?? '', 'view', (value) => {
-          action.label = value;
-          markDirty(section);
-        });
-        const type = makeSelect(action.type ?? 'external', [
-          { value: 'external', text: 'External' },
-          { value: 'modal', text: 'README modal' },
-        ], (value) => {
-          action.type = value;
-          markDirty(section);
-        });
-        const url = makeInput(action.url ?? '', 'https://...', (value) => {
-          action.url = value;
-          markDirty(section);
-        });
-        const source = makeInput(action.source ?? '', 'content/readmes/...md', (value) => {
-          action.source = value;
-          markDirty(section);
-        });
-        const remove = makeButton('x', 'icon-button button-danger', 'Remove action');
-        remove.addEventListener('click', async () => {
-          if (!await confirmRemoval(`action "${action.label || index + 1}"`)) return;
-          actions.splice(index, 1);
-          markDirty(section, 'delete');
-          render();
-        });
-        list.append(createElement('div', { className: 'action-row' }, [
-          makeField('Label', label),
-          makeField('Type', type),
-          makeField('External URL', url, 'action-url'),
-          makeField('README source', source, 'action-source'),
-          remove,
-        ]));
-      });
-    }
-
-    add.addEventListener('click', async () => {
-      if (!await confirmAddition('a new action')) return;
-      if (!Array.isArray(item.actions)) item.actions = [];
-      item.actions.unshift({ label: '', type: 'external', url: '' });
-      markDirty(section, 'add');
-      render();
-      list.querySelector('input')?.focus();
-    });
-    panel.append(heading, list);
-    render();
-    return panel;
+  async function uploadFile(file, kind) {
+    const form = new FormData();
+    form.append('kind', kind);
+    form.append('file', file, file.name || (kind === 'photo' ? 'project-photo.jpg' : 'attachment.pdf'));
+    const response = await fetch('portfoliocms.php?action=upload', { method: 'POST', credentials: 'same-origin', body: form });
+    const result = await response.json();
+    if (!response.ok || result.ok !== true || typeof result.path !== 'string') throw new Error(result.error || 'Upload failed.');
+    return result.path;
   }
 
+  function resizeProjectPhoto(file, maxWidth, format) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      const objectUrl = URL.createObjectURL(file);
+      image.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        const scale = Math.min(1, maxWidth / image.naturalWidth);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        const context = canvas.getContext('2d');
+        if (!context) return reject(new Error('Your browser could not resize this image.'));
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Your browser could not encode this image.')), format, 0.82);
+      };
+      image.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('Could not open this image.')); };
+      image.src = objectUrl;
+    });
+  }
+
+  function destinationEditor(item, section, typeKey, targetKey, options, label) {
+    const panel = createElement('div', { className: 'record-subpanel' });
+    const controls = createElement('div', { className: 'record-fields' });
+    if (typeKey === 'link_type' && item.link_target === undefined) item.link_target = '';
+    const type = makeSelect(item[typeKey] || options[0].value, options, (value) => {
+      item[typeKey] = value;
+      render();
+      markDirty(section);
+    });
+    function render() {
+      controls.replaceChildren(makeField(`${label} type`, type));
+      const selected = item[typeKey] || options[0].value;
+      if (selected === 'none') return;
+      let targetKind = selected;
+      let targetType = selected === 'url' || selected === 'profile' ? 'url' : 'file';
+      let targetOptions = null;
+      if (typeKey === 'link_type' && selected === 'certificate') {
+        targetKind = item.link_target_type === 'file' ? 'file' : 'url';
+        targetOptions = makeSelect(targetKind, [
+          { value: 'url', text: 'External URL' }, { value: 'file', text: 'Uploaded file' },
+        ], (value) => {
+          item.link_target_type = value;
+          render();
+          markDirty(section);
+        });
+        targetType = targetKind === 'url' ? 'url' : 'text';
+      }
+      const target = makeInput(item[targetKey] || '', targetType === 'url' ? 'https://example.com' : 'uploads/attachments/...', (value) => {
+        item[targetKey] = value;
+        markDirty(section);
+      });
+      if (targetType === 'url') target.type = 'url';
+      const field = makeField(targetKind === 'file' ? 'Uploaded file path' : 'URL', target);
+      controls.append(field);
+      if (targetOptions) controls.append(makeField('Certificate destination', targetOptions));
+      if (targetKind === 'file') {
+        const picker = createElement('input', { type: 'file', accept: '.pdf,.doc,.docx,.ppt,.pptx,.zip' });
+        picker.addEventListener('change', async () => {
+          const file = picker.files?.[0];
+          if (!file) return;
+          try {
+            const path = await uploadFile(file, 'attachment');
+            item[targetKey] = path;
+            target.value = path;
+            markDirty(section);
+          } catch (error) { showToast(error.message || 'Upload failed.', true); }
+        });
+        field.append(createElement('div', { className: 'upload-control' }, [picker]));
+      }
+    }
+    render();
+    panel.append(createElement('div', { className: 'subpanel-heading' }, [createElement('strong', { text: label })]), controls);
+    return panel;
+  }
   function createPortfolioCard(section, item, index, groupIndexes) {
     const items = state[section];
     const groupPosition = groupIndexes.indexOf(index);
@@ -801,56 +815,58 @@
     });
     const description = makeTextarea(item.description ?? '', 'record-description', (value) => {
       item.description = value;
-      if (counter) counter.textContent = `${value.length}/150`;
       markDirty(section);
     });
-    let counter = null;
+    const descriptionControl = makeField('Description (Markdown and text)', description);
+    const photoWidth = makeSelect('900', [
+      { value: '600', text: '600 px' }, { value: '900', text: '900 px' }, { value: '1200', text: '1200 px' },
+    ], () => {});
+    const photoFormat = makeSelect('image/jpeg', [
+      { value: 'image/jpeg', text: 'JPEG' }, { value: 'image/webp', text: 'WebP' },
+    ], () => {});
+    const photoPicker = createElement('input', { type: 'file', accept: 'image/*', hidden: true });
+    const photoButton = makeButton('Upload Photo', 'button button-quiet');
+    photoButton.addEventListener('click', () => photoPicker.click());
+    photoPicker.addEventListener('change', async () => {
+      const file = photoPicker.files?.[0];
+      if (!file) return;
+      try {
+        const blob = await resizeProjectPhoto(file, Number(photoWidth.value), photoFormat.value);
+        const ext = photoFormat.value === 'image/webp' ? 'webp' : 'jpg';
+        const resized = new File([blob], `project-photo.${ext}`, { type: photoFormat.value });
+        const path = await uploadFile(resized, 'photo');
+        const snippet = `![caption](${path})`;
+        const start = description.selectionStart ?? description.value.length;
+        const end = description.selectionEnd ?? start;
+        const prefix = start > 0 && description.value[start - 1] !== '\n' ? '\n' : '';
+        const suffix = end < description.value.length && description.value[end] !== '\n' ? '\n' : '';
+        description.value = `${description.value.slice(0, start)}${prefix}${snippet}${suffix}${description.value.slice(end)}`;
+        item.description = description.value;
+        const cursor = start + prefix.length + snippet.length;
+        description.focus();
+        description.setSelectionRange(cursor, cursor);
+        markDirty(section);
+      } catch (error) { showToast(error.message || 'Photo upload failed.', true); }
+      finally { photoPicker.value = ''; }
+    });
+    const photoControls = createElement('div', { className: 'upload-control' }, [photoWidth, photoFormat, photoButton, photoPicker]);
+    const isPublic = createElement('input', { type: 'checkbox', checked: item.is_public !== false });
+    isPublic.addEventListener('change', () => { item.is_public = isPublic.checked; markDirty(section); });
+    const visibility = makeField('Public', isPublic, 'toggle-field');
+    let destination;
     if (section === 'projects') {
-      description.maxLength = 150;
-      counter = createElement('span', { className: 'character-count', text: `${description.value.length}/150` });
-    }
-
-    item.desc_enabled = item.desc_enabled !== false;
-    item.live_enabled = item.live_enabled === true;
-    item.live_url = typeof item.live_url === 'string' ? item.live_url : '';
-
-    const descriptionToggle = createElement('input', { type: 'checkbox', checked: item.desc_enabled });
-    descriptionToggle.addEventListener('change', () => {
-      item.desc_enabled = descriptionToggle.checked;
-      descriptionControl.classList.toggle('is-disabled-control', !descriptionToggle.checked);
-      description.disabled = !descriptionToggle.checked;
-      updateContentPills();
-      markDirty(section);
-    });
-    const descriptionControl = makeField('Description', description, !item.desc_enabled ? 'is-disabled-control' : '', counter);
-    const descriptionLabel = makeField('Description enabled', descriptionToggle, 'toggle-field');
-    description.disabled = !item.desc_enabled;
-
-    const liveUrl = makeInput(item.live_url, 'https://example.com', (value) => {
-      item.live_url = value;
-      markDirty(section);
-    });
-    liveUrl.type = 'url';
-    const liveToggle = createElement('input', { type: 'checkbox', checked: item.live_enabled });
-    const liveControl = makeField('Live URL', liveUrl, !item.live_enabled ? 'is-disabled-control' : '');
-    liveUrl.disabled = !item.live_enabled;
-    liveToggle.addEventListener('change', () => {
-      item.live_enabled = liveToggle.checked;
-      liveControl.classList.toggle('is-disabled-control', !liveToggle.checked);
-      liveUrl.disabled = !liveToggle.checked;
-      updateContentPills();
-      markDirty(section);
-    });
-
-    function updateContentPills() {
-      const existing = shell.card.querySelector('.summary-pills');
-      if (existing) existing.remove();
-      const pills = createElement('div', { className: 'summary-pills' });
-      pills.append(
-        createElement('span', { className: `status-pill ${item.desc_enabled ? '' : 'is-dim'}`.trim(), text: item.desc_enabled ? 'Description on' : 'Description off' }),
-        createElement('span', { className: `status-pill ${item.live_enabled ? '' : 'is-dim'}`.trim(), text: item.live_enabled ? 'Live on' : 'Live off' })
-      );
-      shell.card.querySelector('.record-toolbar')?.prepend(pills);
+      item.is_public = item.is_public !== false;
+      item.view_type = ['url', 'file', 'none'].includes(item.view_type) ? item.view_type : 'none';
+      item.view_target = String(item.view_target || '');
+      destination = destinationEditor(item, section, 'view_type', 'view_target', [
+        { value: 'none', text: 'No destination' }, { value: 'url', text: 'External URL' }, { value: 'file', text: 'Uploaded file' },
+      ], 'View Project');
+    } else {
+      item.link_type = ['none', 'certificate', 'profile'].includes(item.link_type) ? item.link_type : 'none';
+      item.link_target = String(item.link_target || '');
+      destination = destinationEditor(item, section, 'link_type', 'link_target', [
+        { value: 'none', text: 'No link' }, { value: 'certificate', text: 'Certificate' }, { value: 'profile', text: 'Profile' },
+      ], 'Milestone link');
     }
 
     shell.body.append(
@@ -858,12 +874,11 @@
         makeField('Title', title),
         makeField('Group', group),
       ]),
-      createElement('div', { className: 'controlled-field' }, [descriptionLabel, descriptionControl]),
-      createElement('div', { className: 'controlled-field' }, [makeField('Live enabled', liveToggle, 'toggle-field'), liveControl]),
-      createTokenEditor(item, section),
-      createActionsEditor(item, section)
+      createElement('div', { className: 'description-editor' }, [descriptionControl, photoControls]),
+      ...(section === 'projects' ? [visibility] : []),
+      destination,
+      createTokenEditor(item, section)
     );
-    updateContentPills();
     return shell.card;
   }
 
@@ -1158,11 +1173,12 @@
       title: '',
       group,
       description: '',
-      desc_enabled: true,
-      live_url: '',
-      live_enabled: false,
+      is_public: true,
+      view_type: 'none',
+      view_target: '',
+      link_type: 'none',
+      link_target: '',
       techStack: [],
-      actions: [],
     });
     const section = activeDialogSection;
     activePortfolioGroup[section] = group;

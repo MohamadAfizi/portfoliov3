@@ -178,6 +178,7 @@ document.addEventListener('DOMContentLoaded', function() {
       let items = categoriesData[category] || [];
       const selectedGroup = activeGroupPerCategory[category];
       if (selectedGroup) items = items.filter(item => item.group === selectedGroup);
+      items = items.filter(item => item?.is_public !== false);
 
       portfolioList.replaceChildren();
       if (items.length === 0) {
@@ -189,12 +190,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
       items.forEach((itemValue, index) => {
         const item = itemValue && typeof itemValue === 'object' ? itemValue : {};
+        if (item.is_public === false) return;
+
         const itemTitle = typeof item.title === 'string' ? item.title : '';
         const descriptionEnabled = item.desc_enabled !== false;
-        const liveUrl = typeof item.live_url === 'string' ? item.live_url.trim() : '';
-        const liveEnabled = item.live_enabled === true
-          && liveUrl !== ''
-          && /^https?:\/\//i.test(liveUrl);
         const expanded = descriptionEnabled && expandedItems.has(item);
         const row = document.createElement('article');
         row.className = 'portfolio-row';
@@ -224,59 +223,76 @@ document.addEventListener('DOMContentLoaded', function() {
         actions.className = 'portfolio-row-actions';
         actions.setAttribute('aria-label', `Actions for ${itemTitle}`);
 
-        if (liveEnabled) {
-          const liveLink = document.createElement('a');
-          liveLink.className = 'portfolio-action portfolio-action-live';
-          liveLink.textContent = 'live';
-          liveLink.href = liveUrl;
-          liveLink.target = '_blank';
-          liveLink.rel = 'noopener noreferrer';
-          liveLink.setAttribute('aria-label', `Open live ${itemTitle}`);
-          actions.appendChild(liveLink);
-        } else {
-          const liveStatus = document.createElement('span');
-          liveStatus.className = 'portfolio-action portfolio-action-disabled';
-          liveStatus.textContent = 'live';
-          liveStatus.setAttribute('aria-disabled', 'true');
-          liveStatus.setAttribute('aria-label', `Live link unavailable for ${itemTitle}`);
-          actions.appendChild(liveStatus);
-        }
+        const viewType = typeof item.view_type === 'string' ? item.view_type.trim().toLowerCase() : '';
+        const viewTarget = typeof item.view_target === 'string' ? item.view_target.trim() : '';
+        let viewUrl = '';
 
-        const itemActions = Array.isArray(item.actions) ? item.actions : [];
-        itemActions.forEach(actionValue => {
-          const action = actionValue && typeof actionValue === 'object' ? actionValue : {};
-          const label = typeof action.label === 'string' ? action.label.toLowerCase() : '';
-          const isExternal = action.type === 'external';
-          const isModal = action.type === 'modal';
-          const hasUrl = isExternal && typeof action.url === 'string' && /^https?:\/\//i.test(action.url);
-          const hasSource = isModal
-            && typeof action.source === 'string'
-            && /^content\/readmes\/[a-z0-9/_-]+\.md$/i.test(action.source);
-          const isEnabled = hasUrl || hasSource;
-          const elementName = isEnabled ? (isModal ? 'button' : 'a') : 'span';
-          const control = document.createElement(elementName);
-          control.className = isEnabled ? 'portfolio-action' : 'portfolio-action portfolio-action-disabled';
-          control.textContent = label;
-
-          if (hasUrl) {
-            control.href = action.url;
-            control.setAttribute('aria-label', `Open ${label} for ${itemTitle}`);
-            control.target = '_blank';
-            control.rel = 'noopener noreferrer';
-          } else if (hasSource) {
-            control.type = 'button';
-            control.setAttribute('aria-label', `Open ${label} for ${itemTitle}`);
-            control.addEventListener('click', () => {
-              openReadmeModal(itemTitle, action.source, control);
-            });
-          } else {
-            control.setAttribute('aria-disabled', 'true');
-            control.setAttribute('aria-label', `${label} is not configured for ${itemTitle}`);
-            control.title = `${label} is not configured`;
+        if (viewType === 'url' && /^https?:\/\//i.test(viewTarget)) {
+          viewUrl = viewTarget;
+        } else if (viewType === 'file' && viewTarget !== '') {
+          let decodedTarget = viewTarget;
+          try {
+            decodedTarget = decodeURIComponent(viewTarget);
+          } catch (error) {
+            decodedTarget = '';
           }
 
-          actions.appendChild(control);
-        });
+          const isAbsolute = /^[\\/]/.test(decodedTarget);
+          const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(decodedTarget);
+          const hasTraversal = decodedTarget.split(/[\\/]+/).includes('..');
+          const hasControlCharacters = /[\u0000-\u001f\u007f]/.test(decodedTarget);
+
+          if (!isAbsolute && !hasScheme && !hasTraversal && !hasControlCharacters) {
+            viewUrl = viewTarget;
+          }
+        }
+
+        if (viewUrl !== '') {
+          const viewLink = document.createElement('a');
+          viewLink.className = 'portfolio-action';
+          viewLink.textContent = 'View Project';
+          viewLink.href = viewUrl;
+          viewLink.target = '_blank';
+          viewLink.rel = 'noopener noreferrer';
+          viewLink.setAttribute('aria-label', `View project ${itemTitle}`);
+          actions.appendChild(viewLink);
+        } else if (typeof item.view_type !== 'string' || item.view_type.trim() === '') {
+          const itemActions = Array.isArray(item.actions) ? item.actions : [];
+          itemActions.forEach(actionValue => {
+            const action = actionValue && typeof actionValue === 'object' ? actionValue : {};
+            const label = typeof action.label === 'string' ? action.label.toLowerCase() : '';
+            const isExternal = action.type === 'external';
+            const isModal = action.type === 'modal';
+            const hasUrl = isExternal && typeof action.url === 'string' && /^https?:\/\//i.test(action.url);
+            const hasSource = isModal
+              && typeof action.source === 'string'
+              && /^content\/readmes\/[a-z0-9/_-]+\.md$/i.test(action.source);
+            const isEnabled = hasUrl || hasSource;
+            const elementName = isEnabled ? (isModal ? 'button' : 'a') : 'span';
+            const control = document.createElement(elementName);
+            control.className = isEnabled ? 'portfolio-action' : 'portfolio-action portfolio-action-disabled';
+            control.textContent = label;
+
+            if (hasUrl) {
+              control.href = action.url;
+              control.setAttribute('aria-label', `Open ${label} for ${itemTitle}`);
+              control.target = '_blank';
+              control.rel = 'noopener noreferrer';
+            } else if (hasSource) {
+              control.type = 'button';
+              control.setAttribute('aria-label', `Open ${label} for ${itemTitle}`);
+              control.addEventListener('click', () => {
+                openReadmeModal(itemTitle, action.source, control);
+              });
+            } else {
+              control.setAttribute('aria-disabled', 'true');
+              control.setAttribute('aria-label', `${label} is not configured for ${itemTitle}`);
+              control.title = `${label} is not configured`;
+            }
+
+            actions.appendChild(control);
+          });
+        }
 
         row.appendChild(actions);
 

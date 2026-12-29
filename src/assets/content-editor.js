@@ -431,9 +431,10 @@ function objectValue(value) {
           showToast('Every project needs a description.', true);
           return;
         }
-        if (section === 'projects' && item.view_type !== 'none' && !String(item.view_target || '').trim()) {
-          showError(section, 'View Project destination is required.');
-          showToast('View Project destination is required.', true);
+        if (section === 'projects' && (item.view_type || 'none') !== 'none' && !String(item.view_target || '').trim()) {
+          const msg = `${item.title || 'Project'}: View Project destination is required.`;
+          showError(section, msg);
+          showToast(msg, true);
           return;
         }
         if (section === 'milestones' && item.link_type && item.link_type !== 'none' && !String(item.link_target || '').trim()) {

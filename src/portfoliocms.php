@@ -47,4 +47,67 @@ if ($shouldBlock) {
 // DEV ONLY: remove when ALPHA auth_guard is wired
 define('PORTFOLIOCMS_DEV_MODE', true);
 
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_GET['action'] ?? '') === 'upload') {
+    header('Content-Type: application/json; charset=UTF-8');
+
+    $kind = $_POST['kind'] ?? 'photo'; // 'photo' | 'attachment'
+    if (!isset($_FILES['file']) || !is_array($_FILES['file']) || ($_FILES['file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'No valid file uploaded.']);
+        exit;
+    }
+
+    $tmpPath = (string) $_FILES['file']['tmp_name'];
+    $origName = (string) $_FILES['file']['name'];
+    $size = (int) ($_FILES['file']['size'] ?? 0);
+
+    $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+    $baseSlug = preg_replace('/[^a-z0-9-]+/', '-', strtolower(pathinfo($origName, PATHINFO_FILENAME)));
+    $baseSlug = trim((string) $baseSlug, '-') ?: 'file';
+    $stamp = date('YmdHis') . '-' . bin2hex(random_bytes(3));
+
+    if ($kind === 'photo') {
+        $allowedExt = ['jpg', 'jpeg', 'png', 'webp'];
+        $maxBytes = 4 * 1024 * 1024; // post-resize cap
+        $subDir = 'uploads/projects';
+    } else {
+        $allowedExt = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'zip'];
+        $maxBytes = 15 * 1024 * 1024;
+        $subDir = 'uploads/attachments';
+    }
+
+    if (!in_array($ext, $allowedExt, true)) {
+        http_response_code(415);
+        echo json_encode(['ok' => false, 'error' => 'Unsupported file type.']);
+        exit;
+    }
+    if ($size <= 0 || $size > $maxBytes) {
+        http_response_code(413);
+        echo json_encode(['ok' => false, 'error' => 'File exceeds size limit.']);
+        exit;
+    }
+
+    $targetDir = __DIR__ . '/' . $subDir;
+    if (!is_dir($targetDir) && !mkdir($targetDir, 0775, true) && !is_dir($targetDir)) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'Failed to create upload directory.']);
+        exit;
+    }
+
+    $fileName = "{$baseSlug}-{$stamp}.{$ext}";
+    $destPath = $targetDir . '/' . $fileName;
+
+    if (!move_uploaded_file($tmpPath, $destPath)) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'Failed to save uploaded file.']);
+        exit;
+    }
+
+    echo json_encode([
+        'ok' => true,
+        'path' => $subDir . '/' . $fileName, // relative path for portability
+    ]);
+    exit;
+}
+
 require __DIR__ . '/content.php';

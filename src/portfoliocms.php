@@ -51,9 +51,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_GET['action'] ?? '') ===
     header('Content-Type: application/json; charset=UTF-8');
 
     $kind = $_POST['kind'] ?? 'photo'; // 'photo' | 'attachment'
-    if (!isset($_FILES['file']) || !is_array($_FILES['file']) || ($_FILES['file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+    $err = $_FILES['file']['error'] ?? UPLOAD_ERR_NO_FILE;
+    if (!isset($_FILES['file']) || !is_array($_FILES['file']) || $err !== UPLOAD_ERR_OK) {
         http_response_code(400);
-        echo json_encode(['ok' => false, 'error' => 'No valid file uploaded.']);
+        echo json_encode(['ok' => false, 'error' => "No valid file uploaded (error code: $err)."]);
         exit;
     }
 
